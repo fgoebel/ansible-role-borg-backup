@@ -23,6 +23,7 @@
   when:
     - not _skip_package_install
     - borg_install | bool
+    - borg_backup_packages | length > 0
 
 - name: Install borg-backup package
   package:

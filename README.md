@@ -7,11 +7,9 @@
 This Role is able to install borgbackup. It was written because i wanted to use the same and most up to date version of borgbackup on multiple systems with different OS.
 As the versions provided differ with each package-manager it is possible to install the binary with the same version.
 
-(I am sorry, i do not use Alpine that much, so the binary installation does not work with Alpine at the moment. You my have a look [here] if you have an idea)
-
 ## Supported Platforms
 
-- Alpine 3.11 (via package only!!)
+- Alpine (see the [version requirements](#alpine) for binary mode)
 - Archlinux
 - CentOS 8
 - Debian 9, 10
@@ -44,10 +42,10 @@ Variables and defaults for this role:
 | -------- | ---------------------------------- | ----------- |
 | borg_backup_role_enabled | False | determine whether role is enabled (True) or not (False) |
 | borg_force_binary_installation | False | False: packages from OS-specific manager will be used, may be more or less outdated |
-| borg_binary_version | 1.1.11 | Version of binary file to use, only used when binary_installation!! |
+| borg_binary_version | 1.4.1 | Version to install in binary mode |
 | borg_binary_install_path | /usr/local/bin | Path to install binary at |
-| borg_binary_arch | linux64 | architecture of binary to download, see [here](https://github.com/borgbackup/borg/releases) |
-| borg_binary_download_url | "https://github.com/borgbackup/borg/releases/download/{{ borg_binary_version }}/borg-{{ borg_arch }}" | Path to download borgbackup binaries from |
+| borg_binary_arch | linux-glibc236 | Build to download from the [Borg releases](https://github.com/borgbackup/borg/releases) |
+| borg_binary_download_url | Empty on Alpine, otherwise `https://github.com/borgbackup/borg/releases/download/{{ borg_binary_version }}/borg-{{ borg_binary_arch }}` | URL of the standalone executable |
 
 ## Binary Installation
 
@@ -56,6 +54,26 @@ If you want to use borg on a variety of hosts with the exact same version of bor
 ~~~ yaml
 borg_force_binary_installation: True
 ~~~
+
+### Alpine
+
+Alpine uses musl. Borg's [Linux release binaries](https://github.com/borgbackup/borg/releases/tag/1.4.1)
+require glibc, so they can report "No such file or directory" even when the
+executable and its symlinks exist.
+
+By default Alpine uses the `borgbackup` package. With
+`borg_force_binary_installation: true`, the role instead builds the requested
+version from PyPI in a separate virtual environment under
+`borg_binary_install_path` and links both `borg` and `borgfs` to it. This
+requires the Alpine community repository, a Python package index and enough
+space for the build tools, which stay installed.
+
+Choose a Borg version compatible with Alpine's Python. Borg 1.4.1 needs
+Python 3.9 or newer. For Alpine 3.11 (Python 3.8), use a compatible release
+such as `borg_binary_version: 1.2.9`.
+
+To skip the build, set `borg_binary_download_url` to a standalone executable
+built for musl and the target architecture.
 
 ## Dependencies
 
@@ -79,7 +97,7 @@ This playbook will install the borgbackup package on the system!
 ```
 
 
-This Playbook will install the binary in version 1.1.12 even if a package is available
+This playbook installs Borg 1.4.1 even if a package is available.
 ```yaml
 ---
 # role: ansible-role-borg-backup
@@ -90,7 +108,7 @@ This Playbook will install the binary in version 1.1.12 even if a package is ava
   vars:
     borg_backup_role_enabled: True
     borg_force_binary_installation: True
-    borg_binary_version: 1.1.12
+    borg_binary_version: 1.4.1
   roles:
     - role: ansible-role-borg-backup
 ```

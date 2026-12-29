@@ -53,6 +53,10 @@ provisioner:
     converge: ../resources/playbooks/converge.yml
     verify: ../resources/playbooks/verify.yml
   inventory:
+    host_vars:
+      alpine311-borg-backup:
+        # Alpine 3.11 ships Python 3.8. Borg 1.4 requires Python 3.9 or newer.
+        borg_binary_version: 1.2.9
     group_vars:
       all:
         borg_backup_role_enabled: True
