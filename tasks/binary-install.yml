@@ -2,21 +2,40 @@
 # role: ansible-role-borg-backup
 # file ./tasks/binary-install.yml
 
-- name: fail not supported OS
-  fail:
-    msg: "Sry i was to lazy to implement force binary installation for this OS. I am really sorry!"
-  when: ansible_os_family == "Alpine"
-  ignore_errors: true
-
-- name: end play for hosts not supportet!
-  meta: end_host
-  when: ansible_os_family == "Alpine"
-
 - name: Install packages for ansible-role-borg-backup
   package:
     name: "{{ borg_backup_binary_required_packages }}"
     state: present
-  when: not _skip_package_install
+  when:
+    - not _skip_package_install
+    - borg_backup_binary_required_packages | length > 0
+
+- name: Build the requested Borg version for Alpine's musl libc
+  become: yes
+  when: ansible_os_family == 'Alpine' and not borg_binary_download_url
+  vars:
+    borg_virtualenv: "{{ borg_binary_install_path }}/.borg-{{ borg_binary_version }}"
+  block:
+    # Alpine 3.11 seeds pip 19, whose TOML parser rejects msgpack's pyproject.toml.
+    - name: Ensure the Borg environment can read current build metadata
+      pip:
+        name: "pip>=22"
+        virtualenv: "{{ borg_virtualenv }}"
+        virtualenv_python: python3
+
+    - name: Install Borg and FUSE support in a versioned virtual environment
+      pip:
+        name: "borgbackup[llfuse]"
+        version: "{{ borg_binary_version }}"
+        virtualenv: "{{ borg_virtualenv }}"
+        virtualenv_python: python3
+
+    - name: Link the versioned executable to the native Borg installation
+      file:
+        src: "{{ borg_virtualenv }}/bin/borg"
+        dest: "{{ borg_binary_install_path }}/borg-{{ borg_binary_version }}"
+        state: link
+        force: yes
 
 - name: Download borg
   become: yes
@@ -24,7 +43,8 @@
     url: "{{ borg_binary_download_url }}"
     dest: "{{ borg_binary_install_path }}/borg-{{ borg_binary_version }}"
     mode: "0755"
-    validate_certs: "{{ borg_binary_download_validate_certs | default('true')}}"
+    validate_certs: "{{ borg_binary_download_validate_certs | default('true') }}"
+  when: ansible_os_family != 'Alpine' or borg_binary_download_url | length > 0
 
 - name: create symlink for borg
   become: yes

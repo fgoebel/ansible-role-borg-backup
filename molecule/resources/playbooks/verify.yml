@@ -2,9 +2,17 @@
 # role:
 # file:
 
-- name: Verfy
+- name: Verify
   hosts: all
+  vars:
+    borg_install_dir: "{{ borg_binary_install_path | default(borg_defaults.borg_binary_install_path) }}"
+    borg_expected_version: "{{ borg_binary_version | default(borg_defaults.borg_binary_version) }}"
   pre_tasks:
+    - name: Load the role's default binary version and path
+      include_vars:
+        file: ../../../defaults/main.yml
+        name: borg_defaults
+
     - name: "Include variables to converge playbook"
       include_vars: vars.yml
   tasks:
@@ -17,7 +25,12 @@
         state: directory
 
     - name: run borg --version
-      command: "borg --version"
+      command:
+        argv:
+          - "{{ borg_executable }}"
+          - --version
+      vars:
+        borg_executable: "{{ borg_install_dir ~ '/borg' if borg_force_binary_installation else 'borg' }}"
       register: borg_version
       environment:
         TEMP: "/temp-borg"
@@ -34,13 +47,22 @@
           - borg_version.rc == 0
       when: not borg_force_binary_installation
 
-    - name: Assert version when force installed
+    - name: Run borgfs through the installed link
+      command:
+        argv:
+          - "{{ borg_install_dir }}/borgfs"
+          - --version
+      register: borgfs_version
+      environment:
+        TEMP: "/temp-borg"
+      changed_when: false
+      when: borg_force_binary_installation
+
+    - name: Check the requested version and borgfs link
       assert:
         that:
           - borg_backup_role_enabled
           - borg_version.rc == 0
-          - borg_version.stdout == "borg 1.1.15"
-      when:
-        - borg_force_binary_installation
-        # Alpine force binary installation will fail... so we exclude these until fixed
-        - not ansible_os_family == "Alpine"
+          - borg_version.stdout == 'borg ' ~ borg_expected_version
+          - borgfs_version.stdout == 'borgfs ' ~ borg_expected_version
+      when: borg_force_binary_installation

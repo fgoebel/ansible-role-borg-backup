@@ -7,12 +7,19 @@ borg_backup_packages: []
 borg_backup_package_available: True
 borg_backup_package: borgbackup
 
-borg_backup_binary_required_packages:
-  - python3
-  - py3-pyzmq
-  - libzmq
-  - libstdc++
-  - libgcc
-  - libsodium
-  - libacl
-  - lz4-libs
+borg_backup_binary_required_packages: "{{ [] if borg_binary_download_url else _borg_alpine_build_packages }}"
+_borg_alpine_build_packages:
+  - acl-dev
+  - attr-dev
+  - build-base
+  - fuse-dev
+  - linux-headers
+  - lz4-dev
+  - openssl-dev
+  - pkgconf
+  - py3-packaging
+  - py3-setuptools
+  - py3-virtualenv
+  - python3-dev
+  - xxhash-dev
+  - zstd-dev

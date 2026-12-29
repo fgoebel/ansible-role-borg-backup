@@ -15,7 +15,11 @@ borg_force_binary_installation: False
 borg_binary_version: 1.4.1
 borg_binary_install_path: /usr/local/bin
 borg_binary_arch: linux-glibc236
-borg_binary_download_url: "https://github.com/borgbackup/borg/releases/download/{{ borg_binary_version }}/borg-{{ borg_binary_arch }}" # yamllint disable-line
+# Borg's Linux release binaries require glibc. On Alpine, build the pinned
+# version locally unless the user supplies a musl-compatible executable.
+borg_binary_download_url: >-
+  {{ '' if ansible_os_family == 'Alpine' else
+     'https://github.com/borgbackup/borg/releases/download/' ~ borg_binary_version ~ '/borg-' ~ borg_binary_arch }}
 
 # have a look at https://github.com/borgbackup/borg/releases for more information regarding available binary builds
 
